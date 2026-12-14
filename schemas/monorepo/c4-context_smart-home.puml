@@ -2,7 +2,7 @@
 
 !include <C4/C4_Context>
 
-title Компания "Тёплый дом"
+title Компания "Теплый дом"
 
 Person(user, "Пользователь")
 Person(installer, "Специалист")

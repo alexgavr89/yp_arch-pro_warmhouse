@@ -87,19 +87,37 @@ models - типы
 
 # Задание 2. Проектирование микросервисной архитектуры
 
-В этом задании вам нужно предоставить только диаграммы в модели C4. Мы не просим вас отдельно описывать получившиеся микросервисы и то, как вы определили взаимодействия между компонентами To-Be системы. Если вы правильно подготовите диаграммы C4, они и так это покажут.
-
 **Диаграмма контейнеров (Containers)**
 
-Добавьте диаграмму.
+[Открыть `.puml`](./schemas/microservice/c4/c4-containers_smart-home.puml)
+
+[Открыть `.png`](./schemas/microservice/c4/c4-containers_smart-home.png)
 
 **Диаграмма компонентов (Components)**
 
-Добавьте диаграмму для каждого из выделенных микросервисов.
+[Открыть `.puml`](./schemas/microservice/c4/c4-components_smart-home_command-center.puml)
+
+[Открыть `.png`](./schemas/microservice/c4/c4-components_smart-home_command-center.png)
 
 **Диаграмма кода (Code)**
 
-Добавьте одну диаграмму или несколько.
+Выполнение команды - защита от повторов (command-center)
+
+[Открыть `.puml`](./schemas/microservice/c4/c4-code_smart-home_seq-write.puml)
+
+[Открыть `.png`](./schemas/microservice/c4/c4-code_smart-home_seq-write.png)
+
+Выполнение команды - фоновая отправка команд (command-center)
+
+[Открыть `.puml`](./schemas/microservice/c4/c4-code_smart-home_seq-outbox-publisher.puml)
+
+[Открыть `.png`](./schemas/microservice/c4/c4-code_smart-home_seq-outbox-publisher.png)
+
+Выполнение команды - обработка выполненной комманды (command-center)
+
+[Открыть `.puml`](./schemas/microservice/c4/c4-code_smart-home_seq-ack.puml)
+
+[Открыть `.png`](./schemas/microservice/c4/c4-code_smart-home_seq-ack.png)
 
 # Задание 3. Разработка ER-диаграммы
 

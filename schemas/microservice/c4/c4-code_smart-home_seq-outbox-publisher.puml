@@ -1,0 +1,24 @@
+@startuml c4-code_smart-home_seq-outbox-publisher
+title C4 код: Выполнение команды - фоновая отправка команд (command-center)
+
+autonumber
+participant "Outbox Publisher\n(polling loop)" as Pub
+database "PostgreSQL\n(outbox)" as DB
+queue "Kafka\ncommands.dispatch" as Bus
+participant "device-gateway\n(consumer)" as GW
+
+loop каждые N мс
+  Pub -> DB : SELECT * FROM outbox\nWHERE publishedAt IS NULL\nORDER BY createdAt LIMIT batch\nFOR UPDATE SKIP LOCKED
+  DB --> Pub : pending records
+
+  loop каждая запись
+    Pub -> Bus : produce(key=command_id,\nvalue=payload, acks=all)
+    Bus --> Pub : ack (запись подтверждена)
+
+    Pub -> DB : UPDATE outbox\nSET publishedAt=now() WHERE id=…
+  end
+end
+
+Bus -> GW : commands.dispatch (возможно ×2)
+note right of GW : защита от дубля - на стороне gateway:\nдедупликация по command_id\nперед отправкой по MQTT
+@enduml

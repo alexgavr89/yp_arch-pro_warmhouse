@@ -1,0 +1,33 @@
+@startuml c4-code_smart-home_seq-write
+title C4 код: Выполнение команды - защита от повторов (command-center)
+
+autonumber
+actor "bff-web /\nautomation-engine" as Caller
+participant "Command API\n(gRPC)" as API
+participant "Command\nOrchestrator" as Orch
+participant "Command\nValidator" as Val
+database "PostgreSQL\n(command + outbox)" as DB
+participant "Shadow\nClient" as Shadow
+
+Caller -> API : SendCommand(deviceId, payload,\nidempotencyKey)
+API -> Orch : sendCommand(req)
+
+Orch -> DB : findByIdempotencyKey(key)
+alt ключ уже существует (повтор запроса)
+  DB --> Orch : существующий command_id
+  Orch --> API : тот же command_id (без новой записи)
+else новая команда
+  Orch -> Val : validate(deviceId, payload)
+  Val --> Orch : OK
+
+  group Одна транзакция PostgreSQL [BEGIN … COMMIT]
+    Orch -> DB : INSERT command\n(status=ACCEPTED, version=1,\nUNIQUE idempotency_key)
+    Orch -> DB : INSERT outbox\n(topic=commands.dispatch,\npublishedAt=null)
+  end
+
+  Orch -> Shadow : setDesired(deviceId, payload)
+  
+  Orch --> API : command_id
+end
+API --> Caller : command_id
+@enduml
