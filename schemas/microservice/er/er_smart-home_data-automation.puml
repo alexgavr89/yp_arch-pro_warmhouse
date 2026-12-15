@@ -1,0 +1,83 @@
+@startuml er_smart-home_data-automation
+hide circle
+skinparam linetype ortho
+title ER - Данные и автоматизация
+
+entity "Device (ref)" as device #EEEEEE {
+  * id : UUID
+}
+
+entity "DeviceShadow" as shadow {
+  * device_id : UUID <<PK, ref>>
+  --
+  * desired_state : JSON
+  * observed_state : JSON
+  * version : int
+  * updated_at : timestamp
+}
+
+entity "TelemetryPoint" as point {
+  * device_id : UUID <<PK, ref>>
+  * metric : text <<PK>>
+  * ts : timestamptz <<PK>>
+  --
+  * value : double
+}
+
+entity "MetricAggregate" as agg {
+  * estate_id : UUID <<PK, ref>>
+  * device_id : UUID <<PK, ref>>
+  * metric : text <<PK>>
+  * bucket_ts : timestamp <<PK>>
+  * agg_type : enum(avg, min, max, sum) <<PK>>
+  --
+  * value : double
+}
+
+entity "Command" as command {
+  * id : UUID <<PK>>
+  --
+  * device_id : UUID <<ref lifecycle>>
+  rule_id : UUID <<FK, nullable>>
+  * payload : JSONB
+  * status : enum(created, dispatched,\n acked, failed, timed_out)
+  * source : enum(user, rule)
+  * created_at : timestamptz
+  acked_at : timestamptz
+  published_at : timestamptz <<outbox>>
+}
+
+entity "AutomationRule" as rule {
+  * id : UUID <<PK>>
+  --
+  * estate_id : UUID <<ref estate>>
+  * name : text
+  * trigger : JSONB <<event + condition>>
+  * enabled : bool
+}
+
+entity "RuleAction" as action {
+  * id : UUID <<PK>>
+  --
+  * rule_id : UUID <<FK>>
+  * action_type : enum(command, notification)
+  * payload : JSONB
+}
+
+entity "Report" as report {
+  * id : UUID <<PK>>
+  --
+  * estate_id : UUID <<ref estate>>
+  * type : text
+  * period_from : date
+  * period_to : date
+  * created_at : timestamptz
+}
+
+device ||..o{ point
+device ||..|| shadow
+device ||..o{ command
+device ||..o{ agg
+rule |o..o{ command
+rule ||--o{ action
+@enduml

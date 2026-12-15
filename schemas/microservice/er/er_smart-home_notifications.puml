@@ -1,0 +1,45 @@
+@startuml er_smart-home_notifications
+hide circle
+skinparam linetype ortho
+title ER - Уведомления
+
+entity "User (ref)" as user #EEEEEE {
+  * id : UUID
+}
+entity "AutomationRule (ref)" as rule #EEEEEE {
+  * id : UUID
+}
+
+entity "NotificationChannel" as channel {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<ref estate>>
+  * provider : enum(telegram, sms, smtp)
+  * address : text <<chat_id / phone / email>>
+}
+
+entity "NotificationTemplate" as template {
+  * id : UUID <<PK>>
+  --
+  * channel_type : enum(telegram, sms, smtp)
+  * template : text
+}
+
+entity "Notification" as notif {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<ref estate>>
+  * channel_id : UUID <<FK>>
+  * template_id : UUID <<FK>>
+  rule_id : UUID <<ref automation, nullable>>
+  * payload : JSONB
+  * status : enum(pending, sent, failed)
+  sent_at : timestamptz
+}
+
+user ||..o{ channel
+user ||..o{ notif
+channel ||--o{ notif
+template ||--o{ notif
+rule |o..o{ notif
+@enduml

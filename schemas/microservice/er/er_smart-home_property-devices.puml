@@ -1,0 +1,71 @@
+@startuml er_smart-home_property-devices
+hide circle
+skinparam linetype ortho
+title ER - Недвижимость и устройства
+
+entity "User" as user {
+  * id : UUID <<PK>>
+  --
+  * external_subject : text
+  * display_name : text
+}
+
+entity "Estate" as estate {
+  * id : UUID <<PK>>
+  --
+  * name : text
+  * owner_id : UUID <<FK>>
+}
+
+entity "House" as house {
+  * id : UUID <<PK>>
+  --
+  * estate_id : UUID <<FK>>
+  * name : text
+  address : text
+}
+
+entity "Room" as room {
+  * id : UUID <<PK>>
+  --
+  * house_id : UUID <<FK>>
+  * name : text
+}
+
+entity "AccessGrant" as grant {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * estate_id : UUID <<FK>>
+  * role : enum(owner, member, viewer)
+}
+
+entity "DeviceModel" as model {
+  * id : UUID <<PK>>
+  --
+  * vendor : text
+  * model_code : text
+  * protocol : enum(mqtt, zigbee, ...)
+  * telemetry_schema : JSONB
+  * command_schema : JSONB
+}
+
+entity "Device" as device {
+  * id : UUID <<PK>>
+  --
+  * model_id : UUID <<ref device-catalog>>
+  room_id : UUID <<FK, nullable>>
+  * name : text
+  * status : enum(pending, active, removed)
+  * mqtt_client_id : text
+  * registered_at : timestamptz
+}
+
+user ||--o{ grant
+estate ||--o{ grant
+user ||--o{ estate : owner
+estate ||--o{ house
+house ||--o{ room
+room |o--o{ device
+model ||..o{ device : "model_id (cross-service)"
+@enduml

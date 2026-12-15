@@ -121,7 +121,29 @@ models - типы
 
 # Задание 3. Разработка ER-диаграммы
 
-Добавьте сюда ER-диаграмму. Она должна отражать ключевые сущности системы, их атрибуты и тип связей между ними.
+Умный дом
+
+[Открыть `.puml`](./schemas/microservice/er/er_smart-home_overview.puml)
+
+[Открыть `.png`](./schemas/microservice/er/er_smart-home_overview.png)
+
+Недвижимость и устройства
+
+[Открыть `.puml`](./schemas/microservice/er/er_smart-home_property-devices.puml)
+
+[Открыть `.png`](./schemas/microservice/er/er_smart-home_property-devices.png)
+
+Данные и автоматизация
+
+[Открыть `.puml`](./schemas/microservice/er/er_smart-home_data-automation.puml)
+
+[Открыть `.png`](./schemas/microservice/er/er_smart-home_data-automation.png)
+
+Уведомления
+
+[Открыть `.puml`](./schemas/microservice/er/er_smart-home_notifications.puml)
+
+[Открыть `.png`](./schemas/microservice/er/er_smart-home_notifications.png)
 
 # Задание 4. Создание и документирование API
 
