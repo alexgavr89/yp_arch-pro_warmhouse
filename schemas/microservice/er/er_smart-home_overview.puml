@@ -1,0 +1,72 @@
+@startuml er_smart-home_overview
+
+hide circle
+skinparam linetype ortho
+skinparam wrapWidth 200
+
+title ER: Умный дом
+
+package "estate" as pkg_estate {
+  entity "Estate" as estate
+  entity "House" as house
+  entity "Room" as room
+  entity "AccessGrant" as grant
+  entity "User" as user
+}
+
+package "device-catalog" {
+  entity "DeviceModel" as model
+}
+
+package "device-lifecycle" {
+  entity "Device" as device
+}
+
+package "command-center" {
+  entity "Command" as command
+}
+
+package "automation-engine" {
+  entity "AutomationRule" as rule
+  entity "RuleAction" as action
+}
+
+package "telemetry" {
+  entity "TelemetryPoint" as point
+}
+
+package "device-shadow" {
+  entity "DeviceShadow" as shadow
+}
+
+package "analytics" {
+  entity "Report" as report
+  entity "MetricAggregate" as agg
+}
+
+package "notify-hub" {
+  entity "NotificationChannel" as channel
+  entity "NotificationTemplate" as template
+  entity "Notification" as notif
+}
+
+user ||--o{ grant
+user ||--o{ channel
+user ||--o{ notif
+estate ||--o{ grant
+estate ||--o{ house
+estate ||..o{ rule : estate_id
+estate ||..o{ report : estate_id
+house ||--o{ room
+room |o--o{ device
+model ||..o{ device : model_id
+device ||..o{ command : device_id
+device ||..o{ point : device_id
+device ||..|| shadow : device_id
+device ||..o{ agg : device_id
+rule ||--o{ action
+rule |o..o{ command : rule_id
+rule |o..o{ notif : rule_id
+channel ||--o{ notif
+template ||--o{ notif
+@enduml

@@ -1,0 +1,26 @@
+@startuml c4-context_smart-home
+
+!include <C4/C4_Context>
+
+title Компания "Теплый дом"
+
+Person(user, "Пользователь")
+Person(installer, "Специалист")
+
+System(smart_home, "Smart Home", "Монолит на Go: управление отоплением и просмотр температуры, синхронный REST API :8080")
+
+SystemDb(postgres, "PostgreSQL", "Хранение данных датчиков")
+System_Ext(temperature_api, "temperature-api", "Шлюз к датчикам, HTTP :8081")
+System_Ext(sensors, "Датчики")
+
+Rel(user, smart_home, "Управляет отоплением, запрашивает температуру", "JSON/HTTP")
+Rel(installer, sensors, "Подключает датчики", "выезд на дом")
+Rel(installer, smart_home, "Регистрирует датчики", "JSON/HTTP")
+
+Rel(smart_home, postgres, "Читает и записывает данные датчиков")
+Rel(smart_home, temperature_api, "Синхронно запрашивает данные с датчиков")
+Rel(temperature_api, sensors, "Опрашивает датчики")
+
+SHOW_LEGEND()
+
+@enduml

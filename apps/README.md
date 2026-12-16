@@ -58,3 +58,16 @@ A Postman collection is provided for testing the API. Import the `smarthome-api.
 - `PUT /api/v1/sensors/:id` - Update a sensor
 - `DELETE /api/v1/sensors/:id` - Delete a sensor
 - `PATCH /api/v1/sensors/:id/value` - Update a sensor's value and status
+
+
+## Microservice
+
+### device-service
+
+- `GET /health` - Health check
+- `GET /api/v1/devices` - Get all devices
+- `GET /api/v1/devices/:id` - Get a specific device
+- `POST /api/v1/devices` - Create a new device
+- `PUT /api/v1/devices/:id` - Update a device
+- `DELETE /api/v1/devices/:id` - Delete a device
+

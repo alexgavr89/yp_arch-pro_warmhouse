@@ -1,0 +1,81 @@
+@startuml c4-components_smart-home_command-center
+!include <C4/C4_Component>
+
+LAYOUT_TOP_DOWN()
+skinparam wrapWidth 220
+skinparam maxMessageSize 150
+
+AddRelTag("async", $lineStyle=DashedLine(), $legendText="Асинхронный обмен (Kafka)")
+AddRelTag("dbaas", $lineColor="#7A7A7A", $textColor="#7A7A7A", $legendText="Доступ к managed DBaaS (TLS)")
+
+title C4 компоненты: Данные и автоматизация
+
+' Соседние контейнеры и инфраструктура
+Container_Ext(bff, "bff-web", "", "Команды пользователя, статусы")
+Container_Ext(automation, "automation-engine", "", "Команды по сценариям")
+Container_Ext(shadow, "device-shadow", "", "desired / observed состояние")
+Container_Ext(catalog, "device-catalog", "", "Возможности моделей устройств")
+Container_Ext(gateway, "device-gateway", "", "Доставка команд устройствам")
+ContainerQueue_Ext(bus, "Шина событий", "Apache Kafka", "commands.dispatch, command.acks")
+ContainerDb_Ext(db, "command DB", "Managed PostgreSQL", "Журнал команд, outbox")
+
+' Граница микросервиса
+Container_Boundary(cc, "command-center") {
+
+  Component(api, "Command API", "gRPC", "SendCommand, GetStatus, Cancel; исполнение асинхронно, сразу возвращает command_id")
+  Component(auth, "Auth Guard", "Interceptor", "JWT пользователя (через BFF) или service-token")
+
+  Component(orchestrator, "Command Orchestrator", "Application", "журнал и outbox одной транзакцией")
+  Component(validator, "Command Validator", "Domain", "Схема команды и возвможности устройства (отказ до отправки)")
+  Component(stateMgr, "Command State Manager", "Domain", "изменение статусов (финальные необратимы);")
+
+  Component(ackConsumer, "Ack Consumer", "Kafka consumer", "command.acks: дедупликация")
+  Component(outbox, "Outbox Publisher", "Infrastructure", "Публикует commands.dispatch из outbox-таблицы")
+  Component(repo, "Command Repository", "Infrastructure", "Журнал команд, outbox")
+
+  Component(shadowClient, "Shadow Client", "gRPC client", "Обновление desired state")
+  Component(catalogClient, "Catalog Client", "gRPC client", "Возможности устройств")
+}
+
+note right of stateMgr
+  accepted -> dispatched
+  -> executed | failed | cancelled
+end note
+
+' Входящие вызовы
+Rel(bff, api, "Команды, статусы, отмена", "gRPC")
+Rel(automation, api, "Команды по сценариям", "gRPC")
+Rel(api, auth, "Проверка доступа", "call")
+
+' Оркестратор команд
+Rel(api, orchestrator, "Выполнить / отменить команду", "call")
+Rel(orchestrator, validator, "Проверить команду", "call")
+Rel(validator, catalogClient, "Возможности устройства", "call")
+Rel(orchestrator, repo, "Команда + outbox (одна транзакция)", "call")
+Rel(orchestrator, stateMgr, "Начальный статус accepted", "call")
+Rel(orchestrator, shadowClient, "Записать desired state", "call")
+
+' Dispatch
+Rel(outbox, repo, "Читает outbox, отмечает отправку", "call")
+Rel(outbox, bus, "commands.dispatch", "Kafka", $tags="async")
+
+' Ack
+Rel(bus, ackConsumer, "command.acks", "Kafka", $tags="async")
+Rel(ackConsumer, stateMgr, "изменение статуса по подтверждению", "call")
+Rel(stateMgr, repo, "Сохранить иземененный статус", "call")
+Rel(stateMgr, shadowClient, "Снять desired при failed", "call")
+
+' Стение статусов
+Rel(api, repo, "Статусы и история команд", "call")
+
+' Исходящие запросы
+Rel(repo, db, "Чтение/запись", "SQL/TLS", $tags="dbaas")
+Rel(shadowClient, shadow, "desired state", "gRPC")
+Rel(catalogClient, catalog, "Возможности устройств", "gRPC")
+
+' Контекст доставки
+Rel(bus, gateway, "commands.dispatch", "Kafka", $tags="async")
+Rel(gateway, bus, "command.acks", "Kafka", $tags="async")
+
+SHOW_LEGEND()
+@enduml

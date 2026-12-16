@@ -1,0 +1,113 @@
+@startuml c4-containers_smart-home
+!include <C4/C4_Container>
+
+LAYOUT_TOP_DOWN()
+skinparam wrapWidth 200
+skinparam maxMessageSize 150
+
+AddRelTag("async", $lineStyle=DashedLine(), $legendText="Асинхронный обмен (Kafka / MQTT)")
+AddRelTag("sync", $lineColor="#3366CC", $legendText="Синхронный вызов (gRPC / HTTP)")
+
+title C4 контейнеры: Компания "Теплый дом"
+
+' Акторы и внешние системы
+Person(resident, "Пользователь", "Управляет домом")
+
+System_Ext(devices, "Устройства умного дома", "Датчики, актуаторы, хабы")
+System_Ext(providers, "Провайдеры уведомлений", "Telegram, SMS, SMTP")
+System_Ext(identity_provider, "Identity Provider", "Keycloak: OIDC/OAuth2, JWT tokens")
+
+' Граница сервиса
+System_Boundary(saas, "Домен: SaaS «Умный дом»") {
+
+  Container(bff, "API Gateway (BFF)", "", "Агрегация API, OAuth handler, WebSocket шлюз")
+
+  ' Недвижимость и устройства
+  System_Boundary(property_domain, "Поддомен: Недвижимость и устройства") {
+    Container(estates, "estate", "Участки, дома, помещения, права доступа")
+    Container(catalog, "device-catalog", "Реестр моделей устройств")
+    Container(lifecycle, "device-lifecycle", "Подключение, привязка устройств")
+    Container(gateway, "device-gateway", "Нормализация протоколов, трансляция команд")
+  }
+
+  ' Данные и автоматизация
+  System_Boundary(data_domain, "Поддомен: Данные и автоматизация") {
+    Container(telemetry, "telemetry", "Данные с датчиков (временные ряды)")
+    Container(shadow, "device-shadow", "Облачная копия устройства")
+    Container(commands, "command-center", "Оркестрация команд")
+    Container(automation, "automation-engine", "Правила, сценарии, триггеры")
+    Container(analytics, "analytics", "Отчеты")
+  }
+
+  ' Транспортная инфраструктура
+  ContainerQueue(mqtt, "MQTT-брокер", "EMQX", "Подключения устройств (mTLS)")
+  ContainerQueue(bus, "Шина событий", "Apache Kafka", "Event streaming, retry, DLQ")
+
+  ' Уведомления
+  System_Boundary(communication_domain, Поддомен: "Уведомления") {
+    Container(notify, "notify-hub", "Каналы, шаблоны, журнал")
+  }
+}
+
+' Внешняя инфраструктура
+Enterprise_Boundary(db_platform, "DBaaS (managed-хранилища)") {
+  SystemDb_Ext(pg, "Managed PostgreSQL", "Операционные данные")
+  SystemDb_Ext(tsdb, "Managed TimescaleDB", "Временные ряды")
+  SystemDb_Ext(ch, "Managed ClickHouse", "Агрегированные данные для отчетов")
+  SystemDb_Ext(redis, "Managed Redis", "Кэш и pub/sub")
+}
+
+' Пользовательский контур
+Rel_D(resident, bff, "Управление", "HTTPS/JSON")
+Rel(bff, identity_provider, "Аутентификация, JWT", "OIDC")
+
+' API Gateway к поддоменам
+Rel(bff, estates, "Объекты недвижимости и права доступа", "gRPC", $tags="sync")
+Rel(bff, lifecycle, "Подключение и управление устройствами", "gRPC", $tags="sync")
+Rel(bff, shadow, "Облачная копия устройств", "gRPC", $tags="sync")
+Rel(bff, telemetry, "История телеметрии", "gRPC", $tags="sync")
+Rel(bff, commands, "Команды", "gRPC", $tags="sync")
+Rel(bff, automation, "Правила и сценарии", "gRPC", $tags="sync")
+Rel(bff, analytics, "Отчеты", "gRPC", $tags="sync")
+Rel(bff, notify, "История уведомлений", "gRPC", $tags="sync")
+
+' Контур устройств
+BiRel(devices, mqtt, "Телеметрия / команды", "MQTT/TLS")
+BiRel(gateway, mqtt, "Нормализация и трансляция", "MQTT")
+Rel(gateway, catalog, "Схемы для нормализации сообщений устройств", "gRPC", $tags="sync")
+Rel(gateway, lifecycle, "Проверка статуса устройств", "gRPC", $tags="sync")
+
+' Контур событий (Kafka)
+Rel(gateway, bus, "telemetry.normalized, device.events", "Kafka", $tags="async")
+Rel(bus, telemetry, "Запись временных рядов", "Kafka", $tags="async")
+Rel(bus, shadow, "Обновление observed state", "Kafka", $tags="async")
+Rel(bus, automation, "События-триггеры", "Kafka", $tags="async")
+Rel(bus, analytics, "Данные для отчетов", "Kafka", $tags="async")
+
+Rel(commands, bus, "commands.dispatch (outbox)", "Kafka", $tags="async")
+Rel(bus, gateway, "commands.dispatch", "Kafka", $tags="async")
+Rel(bus, commands, "command.acks", "Kafka", $tags="async")
+
+Rel(automation, commands, "Запуск команд", "gRPC", $tags="sync")
+Rel(automation, bus, "notifications.requested", "Kafka", $tags="async")
+Rel(bus, notify, "notifications.requested", "Kafka", $tags="async")
+Rel(notify, providers, "Доставка", "HTTPS")
+
+' Поддоменные связи
+Rel(lifecycle, catalog, "Проверка модели", "gRPC", $tags="sync")
+Rel(lifecycle, estates, "Проверка объекта", "gRPC", $tags="sync")
+Rel(lifecycle, bus, "device.registered / removed", "Kafka", $tags="async")
+
+' Доступ к хранилищам
+Rel_D(estates, pg, "Операционные данные", "SQL/TLS")
+Rel_D(catalog, pg, "Реестр моделей", "SQL/TLS")
+Rel_D(lifecycle, pg, "Экземпляры устройств", "SQL/TLS")
+Rel_D(commands, pg, "Журнал команд", "SQL/TLS")
+Rel_D(automation, pg, "Правила и сценарии", "SQL/TLS")
+Rel_D(notify, pg, "Журнал доставки", "SQL/TLS")
+Rel_D(telemetry, tsdb, "Временные ряды", "SQL/TLS")
+Rel_D(analytics, ch, "Агрегаты для отчетов", "SQL/TLS")
+Rel_D(shadow, redis, "Облачные копии устройств", "RESP/TLS")
+
+SHOW_LEGEND()
+@enduml

@@ -1,0 +1,191 @@
+openapi: 3.0.3
+info:
+  title: BFF - Command API
+  description: >
+    API выполнения команд.
+  version: 1.0.0
+servers:
+  - url: https://smart-home.example/api/v1
+
+security:
+  - bearerAuth: []
+
+paths:
+  /devices/{deviceId}/commands:
+    post:
+      summary: Отправить команду устройству
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCommandRequest'
+            example:
+              capability: "power"
+              params: { state: "on" }
+      responses:
+        '202':
+          description: Команда принята (асинхронное выполнение)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandCreated'
+              example:
+                command_id: "8f14e45f-ceea-467a-9c2c-1b3d5e7a9f01"
+                device_id: "a1b2c3d4-0000-4000-8000-000000000001"
+                status: "created"
+                created_at: "2026-05-12T10:15:30Z"
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /commands/{commandId}:
+    get:
+      summary: Получить статус выполнения команды
+      parameters:
+        - name: commandId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Статус выполнения команды
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Command'
+              examples:
+                acked:
+                  summary: Выполнена
+                  value:
+                    command_id: "8f14e45f-ceea-467a-9c2c-1b3d5e7a9f01"
+                    device_id: "a1b2c3d4-0000-4000-8000-000000000001"
+                    payload: { capability: "power", params: { state: "on" } }
+                    status: "acked"
+                    source: "user"
+                    created_at: "2026-05-12T10:15:30Z"
+                    acked_at: "2026-05-12T10:15:31Z"
+                    error: null
+                failed:
+                  summary: Ошибка на устройстве
+                  value:
+                    command_id: "8f14e45f-ceea-467a-9c2c-1b3d5e7a9f02"
+                    device_id: "a1b2c3d4-0000-4000-8000-000000000001"
+                    payload: { capability: "temperature", params: { target: 22.5 } }
+                    status: "failed"
+                    source: "user"
+                    created_at: "2026-05-12T10:16:00Z"
+                    acked_at: "2026-05-12T10:16:02Z"
+                    error: "sensor_fault"
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /commands:
+    get:
+      summary: Журнал команд устройства
+      parameters:
+        - name: device_id
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+      responses:
+        '200':
+          description: Список команд
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Command'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+components:
+  schemas:
+    CreateCommandRequest:
+      type: object
+      required: [capability]
+      properties:
+        capability:
+          type: string
+          description: Возможность устройства (power, temperature, brightness...)
+          example: power
+        params:
+          type: object
+          additionalProperties: true
+          description: Параметры команды
+
+    CommandStatus:
+      type: string
+      enum: [created, dispatched, acked, failed, timed_out]
+
+    CommandCreated:
+      type: object
+      properties:
+        command_id: { type: string, format: uuid }
+        device_id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/CommandStatus' }
+        created_at: { type: string, format: date-time }
+
+    Command:
+      type: object
+      properties:
+        command_id: { type: string, format: uuid }
+        device_id: { type: string, format: uuid }
+        payload:
+          type: object
+        status: { $ref: '#/components/schemas/CommandStatus' }
+        source:
+          type: string
+          enum: [user, rule]
+        rule_id:
+          type: string
+          format: uuid
+          nullable: true
+        created_at: { type: string, format: date-time }
+        acked_at: { type: string, format: date-time, nullable: true }
+        error: { type: string, nullable: true }
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+
+  responses:
+    BadRequest:
+      description: Bad Request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: "BAD_REQUEST", message: "Invalid request" }
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: "UNAUTHORIZED", message: "Token expired" }
+    NotFound:
+      description: Not Found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: "NOT_FOUND", message: "The device not found." }
+    InternalError:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: "INTERNAL", message: "Internal server error" }
+          

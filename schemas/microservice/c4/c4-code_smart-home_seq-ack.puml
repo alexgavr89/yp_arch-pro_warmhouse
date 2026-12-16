@@ -1,0 +1,27 @@
+@startuml c4-code_smart-home_seq-ack
+title C4 код: Выполнение команды - обработка выполненной комманды (command-center)
+
+autonumber
+queue "Kafka\ncommand.acks" as Bus
+participant "Ack Consumer" as Ack
+database "PostgreSQL\n(command)" as DB
+participant "Shadow\nClient" as Shadow
+
+Bus -> Ack : ack(command_id, result=EXECUTED)
+
+Ack -> DB : UPDATE command SET status='EXECUTED'\nWHERE id=:id AND status='DISPATCHED'
+note right
+  • EXECUTED/FAILED (повторный ack) - 0 строк
+  • CANCELLED (cancel пришел раньше) - 0 строк
+  • нормальный случай (статус обновлен) - 1 строка
+end note
+
+alt обновлена 1 строка (первый ack)
+  DB --> Ack : OK
+  Ack -> Shadow : confirm / clearDesired(deviceId)
+else 0 строк (дубль или финальный статус)
+  DB --> Ack : no-op
+end
+
+Ack -> Bus : commit offset
+@enduml
