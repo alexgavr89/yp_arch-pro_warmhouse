@@ -24,17 +24,6 @@ services:
     networks:
       - smarthome-network
 
-  temperature-api:
-    build:
-      context: ./temperature-api
-      dockerfile: Dockerfile
-    container_name: temperature-api
-    environment:
-      - PORT=${TEMPERATURE_API_PORT}
-    restart: unless-stopped
-    networks:
-      - smarthome-network
-
   app:
     build:
       context: ./smart_home
@@ -50,6 +39,32 @@ services:
       - TEMPERATURE_API_URL=http://temperature-api:8081
     ports:
       - "8080:8080"
+    restart: unless-stopped
+    networks:
+      - smarthome-network
+
+  temperature-api:
+    build:
+      context: ./temperature-api
+      dockerfile: Dockerfile
+    container_name: temperature-api
+    environment:
+      - PORT=${TEMPERATURE_API_PORT}
+    restart: unless-stopped
+    networks:
+      - smarthome-network
+
+  device-service:
+    build:
+      context: ./device-service
+      dockerfile: Dockerfile
+    container_name: device-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${DEVICES_DB}
+      - PORT=${DEVICE_API_PORT}
     restart: unless-stopped
     networks:
       - smarthome-network
